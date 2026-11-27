@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pausa | Navegador Cidadão</title>
+<style>
+:root{color-scheme:light;--ink:#112839;--muted:#415766;--blue:#143d62;--line:#aabcc8;--paper:#fff;--bg:#edf4f6}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:1.125rem/1.55 system-ui,sans-serif}
+header{background:#112d48;color:#fff}header>div,main,footer{max-width:64rem;margin:auto;padding:1rem clamp(1rem,4vw,2.5rem)}
+header>div{display:flex;justify-content:space-between;gap:1rem;align-items:center;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:.6rem;font-size:1.45rem;font-weight:800}.brand svg{width:1.6rem;height:1.6rem}
+main{padding-top:2.3rem}h1{font-size:clamp(2rem,5vw,3.3rem);line-height:1.1;letter-spacing:-.035em;margin:0 0 .75rem}h2{font-size:1.5rem;line-height:1.2;margin:.1rem 0 .7rem}p{margin:.25rem 0 1rem}fieldset{border:0;padding:0;margin:0}label{display:block;font-weight:700;margin-bottom:.4rem}
+input{width:100%;font:inherit;background:#fff;color:inherit;padding:.75rem;border:1px solid var(--line);border-radius:.65rem;min-height:3rem}
+button,a.button{display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--blue);padding:.72rem 1rem;border-radius:.65rem;background:#fff;color:var(--blue);font:inherit;font-weight:700;min-height:3.15rem;cursor:pointer;text-decoration:none;text-align:center}
+button.primary,a.primary{background:var(--blue);color:#fff}button:hover,a.button:hover{filter:brightness(.93)}:focus-visible{outline:3px solid #9d4700;outline-offset:4px}
+.layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:1.5rem;align-items:start}.panel{padding:clamp(1rem,4vw,1.8rem);background:var(--paper);border-radius:1rem;border:1px solid var(--line);min-width:0}.aside{background:#dcecf1;padding:1.45rem;border-radius:1rem;min-width:0}.muted{color:var(--muted)}.small{font-size:.94rem}.actions{display:flex;gap:.65rem;flex-wrap:wrap;margin-top:1rem}.progress{display:inline-block;margin-bottom:.8rem;font-weight:750;color:var(--blue)}
+.notice{padding:1rem;background:#fff2c6;border:1px solid #a57b18;border-radius:.65rem;margin:.8rem 0}.screen{margin-top:1rem;border:1px solid var(--line);padding:1rem;border-radius:.8rem;background:#f7fbff}.screen button{margin:.5rem 0;width:100%}.screen .target{outline:3px solid #9d4700;outline-offset:3px}.screen .label{font-weight:750}.host{overflow-wrap:anywhere;font-weight:750}details>summary{cursor:pointer;font-weight:700}footer{color:var(--muted)}a{color:#123c64;text-underline-offset:.2em}#announce{margin:0}#announce:empty{display:none}
+@media(max-width:720px){.layout{grid-template-columns:1fr}main{padding-top:1.4rem}}
+</style></head><body>
+<header><div><span class="brand"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="5" stroke="currentColor" stroke-width="2"/><path d="M9 7v10m6-10v10" stroke="currentColor" stroke-width="2.5"/></svg>Pausa</span><span>Navegador Cidadão · Protótipo</span></div></header>
+<main><h1>O que você quer fazer?</h1><p class="muted">Confira um link antes de abrir. Se tiver dúvida, encontre outro caminho para fazer a mesma tarefa.</p>
+<div class="layout"><section class="panel" id="view" aria-label="Assistente Pausa"></section><aside class="aside"><h2>Você está no controle</h2><p>O Pausa não abre o link que você colar. Não cole senhas, códigos ou documentos.</p><details><summary>Como esta demo funciona</summary><p class="small">O guia simula telas de recuperação. Não entra na sua conta nem altera configurações. A checagem de endereço roda neste navegador. Um print ou endereço isolado não garante que uma mensagem é verdadeira.</p></details></aside></div>
+<p id="announce" role="status"></p></main>
+<footer>Projeto independente, sem vínculo com o GOV.BR. <a target="_blank" rel="noopener noreferrer" href="https://www.gov.br/governodigital/pt-br/acessibilidade-e-usuario/atendimento-gov.br">Atendimento oficial</a></footer>
+<script>
+'use strict';
+const official='https://www.gov.br/governodigital/pt-br/acessibilidade-e-usuario/atendimento-gov.br/duvidas-na-conta-gov.br/desativar-a-verificacao-em-duas-etapas/desativar-a-verificacao-em-duas-etapas';
+const example='https://acesso-conta.example/recuperar';
+const knownEntry='https://www.gov.br/governodigital/pt-br/acessibilidade-e-usuario/atendimento-gov.br';
+const view=document.querySelector('#view'), announce=document.querySelector('#announce');
+const btn=(action,label,primary=false)=>'<button type="button" class="'+(primary?'primary':'')+'" data-action="'+action+'">'+label+'</button>';
+const actions=(...buttons)=>'<div class="actions">'+buttons.join('')+'</div>';
+let page='',reading='';
+function paint(name,title,content,read,step=''){
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  announce.textContent=''; page=name;reading=read;
+  view.innerHTML=(step?'<span class="progress">'+step+'</span>':'')+'<h2 tabindex="-1">'+title+'</h2>'+content;
+  if(name!=='home'||document.activeElement?.closest('#view')) view.querySelector('h2').focus();
+}
+function home(){
+  paint('home','Recuperar meu acesso ao gov.br','<p>Troquei de celular ou não consigo gerar o código.</p>'+actions(btn('guide','Começar o guia',true),btn('check','Conferir um link'))+
+  '<hr><details><summary>Experimentar com exemplos</summary>'+actions(btn('suspect','Link suspeito'),btn('known','Endereço conhecido'),btn('crop','Tela incompleta'))+'</details>','Escolha Começar o guia para praticar a recuperação do acesso, ou Conferir um link se recebeu uma mensagem.');
+}
+function check(){
+ paint('check','Conferir um link','<form id="checkform"><label for="url">Cole apenas o endereço (URL)</label><input type="text" id="url" autocomplete="off" inputmode="url" maxlength="2048" required placeholder="https://…">'+actions('<button class="primary">Conferir endereço</button>',btn('home','Voltar'))+'</form>','Cole apenas o endereço da mensagem. O Pausa não vai abrir esse endereço.');
+}
+function inspect(s){
+ if(/[\u0000-\u0020\u007f\\]/u.test(s.trim())||!/^(https?):\/\//i.test(s.trim()))return {state:'unknown',host:''};
+ try{const u=new URL(s.trim());return {state:u.href===knownEntry&&u.origin==='https://www.gov.br'&& !u.username&&!u.password?'known':'pause',host:u.hostname};}catch{return {state:'unknown',host:''};}
+}
+function showCheck(s,context=false){
+ const {state,host}=inspect(s);
+ const title={known:'Este endereço está no nosso catálogo',pause:'Não abra pelo link recebido',unknown:'Não deu para ler o endereço'}[state];
+ const desc={known:'Este endereço corresponde ao atendimento gov.br cadastrado no Pausa. Isso não comprova quem enviou a mensagem.',pause:'O endereço não corresponde ao atendimento gov.br cadastrado no Pausa. Use o guia ou procure o atendimento oficial diretamente.',unknown:'Cole um endereço completo que comece com https://, ou vá direto ao guia.'}[state];
+ paint('result',title,'<div class="notice"><p>'+desc+'</p>'+(host?'<p>Domínio identificado: <span class="host" id="host"></span></p>':'')+(context?'<p>No exemplo, a mensagem também pede que você envie um código. <strong>Não compartilhe códigos por mensagem ou ligação.</strong></p>':'')+'</div>'+actions(btn('guide','Ir para o guia',true),btn('listen','Ouvir orientação'),btn('check','Conferir outro link'),btn('home','Início')),desc+(context?' Não compartilhe códigos por mensagem ou ligação.':''));
+ const el=document.querySelector('#host');if(el)el.textContent=host;
+}
+function guide(n){
+ const step=n===1?'Passo 1 de 2':'Passo 2 de 2';
+ const label=n===1?'Estou com dificuldade para gerar o código':'Iniciar recuperação';
+ const sentence='Na tela simulada, procure o botão “'+label+'”.';
+ paint('guide','Onde devo tocar?','<p>'+sentence+'</p><div class="screen"><span class="label">Simulação · '+(n===1?'Verificação em duas etapas':'Recuperação da conta')+'</span><p>'+(n===1?'Você chegou a uma tela que pede código. Nesta demo não é preciso informar nada.':'Esta é a opção para iniciar o processo. As opções reais podem variar.')+'</p><button type="button" class="target" data-action="'+(n===1?'next':'finish')+'">'+label+'</button></div>'+actions(btn('listen','Ouvir orientação'),btn(n===1?'home':'guide','Voltar')),sentence,step);
+}
+function finish(){
+ const msg='Você encontrou o início da recuperação. Isso não altera sua conta. Para fazer de verdade, consulte o passo a passo oficial.';
+ paint('finish','Você chegou ao caminho de recuperação','<p>'+msg+'</p>'+actions('<a class="button primary" href="'+official+'" target="_blank" rel="noopener noreferrer">Abrir o passo a passo oficial</a>',btn('listen','Ouvir orientação'),btn('home','Voltar ao início')),msg);
+}
+function crop(){
+ const msg='A imagem não mostra o botão. Não vou adivinhar onde tocar. Use o guia de recuperação.';
+ paint('crop','Não dá para indicar um botão','<div class="screen"><span class="label">Simulação · Tela cortada</span><p>Verificação em duas etapas</p></div><p>'+msg+'</p>'+actions(btn('guide','Ir para o guia',true),btn('listen','Ouvir orientação'),btn('home','Início')),msg);
+}
+function speak(){
+ if(!('speechSynthesis' in window)){announce.textContent='Leitura em voz alta indisponível neste navegador. A orientação está escrita acima.';return;}
+ speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(reading);u.lang='pt-BR';u.rate=.88;u.onerror=()=>{announce.textContent='O áudio não pôde ser reproduzido. Leia a orientação acima.';};speechSynthesis.speak(u);
+}
+view.addEventListener('click',e=>{const a=e.target.closest('[data-action]')?.dataset.action;
+ const commands={home,check,guide:()=>guide(1),next:()=>guide(2),finish,listen:speak,crop,suspect:()=>showCheck(example,true),known:()=>showCheck(knownEntry)};
+ if(a&&Object.hasOwn(commands,a))commands[a]();
+});
+view.addEventListener('submit',e=>{if(e.target.id==='checkform'){e.preventDefault();showCheck(document.querySelector('#url').value);}});
+home();
+</script></body></html>
